@@ -1,4 +1,4 @@
-// handlers/announce.js
+
 const { EmbedBuilder } = require('discord.js');
 
 const BOT_OWNERS = [
@@ -31,16 +31,15 @@ module.exports = (client) => {
         if (!message.guild || message.author.bot) return;
 
         const content = message.content.trim();
-        if (!content.toLowerCase().startsWith('&announce')) return;
+        if (!content.toLowerCase().startsWith('∆announce')) return;
 
-        // Strictly restricted to Bot Owners only
         if (!BOT_OWNERS.includes(message.author.id)) {
-            return message.reply('❌ Access Denied: Sirf Bot Owners hi `&announce` use kar sakte hain.');
+            return message.reply('❌ Access Denied: Sirf Bot Owners hi `∆announce` use kar sakte hain.');
         }
 
-        const announcementText = content.slice('&announce'.length).trim();
+        const announcementText = content.slice('∆announce'.length).trim();
         if (!announcementText) {
-            return message.reply('❌ Usage: `&announce <apna message likho>`');
+            return message.reply('❌ Usage: `∆announce <apna message likho>`');
         }
 
         const statusMsg = await message.reply('⏳ Server members ko announcement DM bhejne ki taiyari ho rahi hai...');
