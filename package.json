@@ -1,0 +1,17 @@
+{
+  "name": "discord-say-autoresponse-store",
+  "version": "1.0.0",
+  "description": "Discord bot with /say, Auto Response and Store systems",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "dependencies": {
+    "discord.js": "^14.14.1",
+    "dotenv": "^16.4.5",
+    "mongoose": "^8.2.0"
+  }
+}
