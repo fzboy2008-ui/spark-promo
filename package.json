@@ -1,16 +1,17 @@
 {
-  "name": "discord-say-autoresponse-store",
-  "version": "1.0.2",
-  "description": "Discord bot with /say, Auto Response and Store systems",
-  "main": "index.js",
+  "name": "discord-token-joiner-bot",
+  "version": "1.0.0",
+  "description": "Discord bot jo user tokens se bulk server join karta hai",
+  "main": "bot.js",
+  "type": "commonjs",
   "scripts": {
-    "start": "node index.js"
+    "start": "node bot.js"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=18.0.0"
   },
   "dependencies": {
-    "discord.js": "^14.14.1",
-    "dotenv": "^16.4.5"
+    "discord.js": "^14.16.3",
+    "undici": "^6.19.8"
   }
 }
