@@ -10,7 +10,7 @@ const {
     ChannelType, 
     PermissionFlagsBits 
 } = require('discord.js');
-const StoreConfig = require('../models/store');
+const { StoreConfig } = require('../storage');
 
 function parseNumericPrice(priceStr) {
     if (typeof priceStr === 'number') return priceStr;

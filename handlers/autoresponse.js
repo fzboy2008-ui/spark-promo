@@ -7,7 +7,7 @@ const {
     EmbedBuilder,
     MessageFlags
 } = require('discord.js');
-const AutoResponseConfig = require('../models/autoresponse');
+const { AutoResponseConfig } = require('../storage');
 
 const IMAGE_REGEX = /\.(jpeg|jpg|gif|png|webp)($|\?.*$)/i;
 
