@@ -12,7 +12,7 @@ const argVal = (name, def) => {
   return i > -1 && process.argv[i + 1] ? process.argv[i + 1] : def;
 };
 
-const BOT_TOKEN    = process.env.BOT_TOKEN || 'YOUR_BOT_TOKEN_HERE';
+const BOT_TOKEN    = process.env.DISCORD_TOKEN;
 const PREFIX       = '!';
 const OWNER_IDS    = new Set(['123456789012345678']);   // <-- apna ID
 const TOKENS_FILE  = 'tokens.txt';
