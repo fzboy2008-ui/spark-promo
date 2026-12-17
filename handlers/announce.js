@@ -59,7 +59,7 @@ module.exports = (client) => {
                 } catch (_) {
                     failedUsers.push(`<@${member.id}>`);
                 }
-                await sleep(500);
+                await sleep(1000);
             }
 
             const reportEmbed = new EmbedBuilder()
