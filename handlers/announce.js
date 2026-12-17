@@ -9,12 +9,16 @@ const BOT_OWNERS = [
     '1474216218792558735'  // DAREQUEEN
 ];
 
-const DM_DELAY_MS = 1300;
+const MAX_DM_LIMIT = 500;
+const DM_DELAY_MS = 2500;
+const BATCH_SIZE = 20;
+const BATCH_COOLDOWN_MS = 10000;
+
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 const announceCommandData = new SlashCommandBuilder()
     .setName('announce')
-    .setDescription('Send announcement DMs to server members or a specific role')
+    .setDescription('Send announcement DMs to members (optional role & count up to 500)')
     .addStringOption((option) =>
         option
             .setName('message')
@@ -30,22 +34,22 @@ const announceCommandData = new SlashCommandBuilder()
     .addIntegerOption((option) =>
         option
             .setName('count')
-            .setDescription('Optional: Maximum number of members to DM')
+            .setDescription(`Optional: Max members to DM (1-${MAX_DM_LIMIT})`)
             .setMinValue(1)
-            .setMaxValue(10000)
+            .setMaxValue(MAX_DM_LIMIT)
             .setRequired(false)
     );
 
-function formatUserList(list, maxLen = 1000) {
-    if (!list.length) return '`None`';
+function formatEntries(entries, maxLen = 1000) {
+    if (!entries.length) return '`None`';
     let out = '';
     let shown = 0;
 
-    for (const item of list) {
-        const line = (shown === 0 ? '' : ', ') + item;
-        if (out.length + line.length > maxLen - 30) {
-            const remaining = list.length - shown;
-            out += ` ... +${remaining} more`;
+    for (const item of entries) {
+        const line = (shown === 0 ? '' : '\n') + item;
+        if (out.length + line.length > maxLen - 35) {
+            const remaining = entries.length - shown;
+            out += `\n... +${remaining} more`;
             break;
         }
         out += line;
@@ -103,83 +107,105 @@ module.exports = (client) => {
         }
 
         await interaction.reply({
-            content: '⏳ Members fetch kiye ja rahe hain, thoda wait karo...',
+            content: '⏳ Members fetch kiye ja rahe hain... Process complete hone par isi channel mein report aayegi.',
             flags: MessageFlags.Ephemeral
         });
 
         try {
             const members = await interaction.guild.members.fetch();
-
             let filteredMembers = [...members.filter((m) => !m.user.bot).values()];
 
             if (targetRole) {
                 filteredMembers = filteredMembers.filter((m) => m.roles.cache.has(targetRole.id));
             }
 
-            if (requestedCount) {
-                filteredMembers = filteredMembers.slice(0, requestedCount);
-            }
+            const finalLimit = requestedCount
+                ? Math.min(requestedCount, MAX_DM_LIMIT)
+                : Math.min(filteredMembers.length, MAX_DM_LIMIT);
+
+            filteredMembers = filteredMembers.slice(0, finalLimit);
 
             if (!filteredMembers.length) {
                 return interaction.editReply({
                     content: targetRole
                         ? `❌ <@&${targetRole.id}> role mein koi eligible member nahi mila.`
-                        : '❌ Server mein bhejne ke liye koi eligible member nahi mila.'
+                        : '❌ Server mein DM bhejne ke liye koi eligible member nahi mila.'
                 });
             }
 
-            const deliveredUsers = [];
-            const failedUsers = [];
+            const deliveredList = [];
+            const failedList = [];
 
             for (let i = 0; i < filteredMembers.length; i++) {
                 const member = filteredMembers[i];
-                const dmText = `<@${member.id}>\n${announcementText}`;
 
                 try {
-                    await member.send({ content: dmText });
-                    deliveredUsers.push(`<@${member.id}>`);
-                } catch (_) {
-                    failedUsers.push(`<@${member.id}>`);
+                    await member.send({ content: announcementText });
+                    deliveredList.push(`✅ <@${member.id}>`);
+                } catch (dmErr) {
+                    const reason = dmErr?.code === 50007
+                        ? 'DMs closed / blocked'
+                        : (dmErr?.code ? `Error ${dmErr.code}` : 'Failed');
+                    failedList.push(`❌ <@${member.id}> — *${reason}*`);
                 }
 
-                if ((i + 1) % 10 === 0 || i + 1 === filteredMembers.length) {
+                const processed = i + 1;
+
+                if (processed % 10 === 0 || processed === filteredMembers.length) {
                     await interaction.editReply({
-                        content: `⏳ Sending DMs: **${i + 1}/${filteredMembers.length}** processed...`
+                        content:
+                            `⏳ Sending DMs: **${processed}/${filteredMembers.length}** ` +
+                            `(Delivered: **${deliveredList.length}** | Failed: **${failedList.length}**)`
                     }).catch(() => {});
                 }
 
-                if (i + 1 < filteredMembers.length) {
+                if (processed < filteredMembers.length) {
                     await sleep(DM_DELAY_MS);
+                    if (processed % BATCH_SIZE === 0) {
+                        await interaction.editReply({
+                            content:
+                                `⏸️ Anti-spam cool-down (${BATCH_COOLDOWN_MS / 1000}s) at **${processed}/${filteredMembers.length}**...`
+                        }).catch(() => {});
+                        await sleep(BATCH_COOLDOWN_MS);
+                    }
                 }
             }
 
-            const reportEmbed = new EmbedBuilder()
-                .setColor(failedUsers.length === 0 ? '#2ECC71' : '#F39C12')
-                .setTitle('📢 DM Announcement Delivery Report')
+            const confirmationEmbed = new EmbedBuilder()
+                .setColor(failedList.length === 0 ? '#2ECC71' : '#F39C12')
+                .setTitle('📋 DM Announcement Confirmation Report')
                 .setDescription(
                     `**Target Role:** ${targetRole ? `<@&${targetRole.id}>` : '`All Members`'}\n` +
-                    `**Targeted:** \`${filteredMembers.length}\` | **Delivered:** \`${deliveredUsers.length}\` | **Failed:** \`${failedUsers.length}\``
+                    `**Max Cap:** \`${MAX_DM_LIMIT}\` | **Targeted:** \`${filteredMembers.length}\`\n` +
+                    `**DM Gaya:** \`${deliveredList.length}\` | **DM Nahi Gaya:** \`${failedList.length}\``
                 )
                 .addFields(
                     {
-                        name: `✅ DM Delivered (${deliveredUsers.length})`,
-                        value: formatUserList(deliveredUsers),
+                        name: `✅ DM Gaya (${deliveredList.length})`,
+                        value: formatEntries(deliveredList),
                         inline: false
                     },
                     {
-                        name: `❌ Failed / DMs Closed (${failedUsers.length})`,
-                        value: formatUserList(failedUsers),
+                        name: `❌ DM Nahi Gaya (${failedList.length})`,
+                        value: formatEntries(failedList),
                         inline: false
                     }
                 )
                 .setFooter({ text: `Announced by ${interaction.user.tag}` })
                 .setTimestamp();
 
+            // Send report publicly in the same channel where command was used
+            if (interaction.channel?.isTextBased?.()) {
+                await interaction.channel.send({
+                    content: `📢 <@${interaction.user.id}> Announcement process complete ho gaya!`,
+                    embeds: [confirmationEmbed],
+                    allowedMentions: { users: [interaction.user.id] }
+                });
+            }
+
             await interaction.editReply({
-                content: '✅ Announcement process complete ho gaya!',
-                embeds: [reportEmbed],
-                allowedMentions: { parse: [] }
-            });
+                content: '✅ Process complete! Full report channel mein bhej di gayi hai.'
+            }).catch(() => {});
         } catch (err) {
             console.error('[ANNOUNCE ERROR]:', err);
             await interaction.editReply({
@@ -188,3 +214,4 @@ module.exports = (client) => {
         }
     });
 };
+        
